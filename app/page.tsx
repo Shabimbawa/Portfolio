@@ -1,6 +1,12 @@
 'use client'
 
-import logo from '../public/RAG.png'
+import logo from '../public/RAG1.png'
+import payrollImage from '../public/Payroll1.png'
+import homecareImage1 from '../public/Homecare1.png'
+import homecareImage2 from '../public/Homecare2.png'
+import scoreboardImage1 from '../public/Scoreboard1.png'
+import scoreboardImage2 from '../public/Scoreboard2.png'
+import scoreboardImage3 from '../public/Scoreboard3.png'
 import { useState, useEffect, useRef } from 'react'
 import { StaticImageData } from 'next/image'
 import StarCursor from './star-cursor'
@@ -71,6 +77,7 @@ type Project = {
   github: string
   demo: string
   image?: string | StaticImageData
+  images?: (string | StaticImageData)[]
   tone: string
 }
 type SkillCategory =
@@ -169,6 +176,7 @@ const projects: Project[] = [
     tags: ['ReactJS', 'Supabase', 'PostgreSQL', 'Vercel'],
     github: 'https://github.com/',
     demo: 'https://example.com/',
+    image: payrollImage,
     tone: 'project-art--signal',
   },
   {
@@ -179,6 +187,7 @@ const projects: Project[] = [
     tags: ['Python', 'Milvus', 'Neo4J', 'Langchain', 'AWS EC2', 'DigitalOcean', 'Docker'],
     github: 'https://github.com/Shabimbawa/RAG_Framework',
     demo: 'https://example.com/',
+    image: logo,
     tone: 'project-art--signal',
   },
   {
@@ -189,8 +198,19 @@ const projects: Project[] = [
     tags: ['React Native', 'PHP (CodeIgniter 3)', 'AWS EC2', 'Figma'],
     github: 'https://github.com/',
     demo: 'https://example.com/',
-    image: logo,
+    images: [homecareImage1, homecareImage2],
     tone: 'project-art--paper',
+  },
+  {
+    title: 'Pickleball Court Scoreboard System',
+    type: '',
+    year: '2025',
+    description: 'Built a real-time pickleball scoreboard system where a dedicated controller endpoint pushes score updates over WebSockets to instantly sync the live scoreboard display for spectators and officials.',
+    tags: ['ReactJS', 'Express', 'WebSockets'],
+    github: 'https://github.com/',
+    demo: 'https://example.com/',
+    images: [scoreboardImage1, scoreboardImage2, scoreboardImage3],
+    tone: 'project-art--orbit',
   },
   {
     title: 'Target Trial Emulation',
@@ -328,12 +348,29 @@ function Home({ onProjects }: { onProjects: () => void }) {
   )
 }
 
+const galleryImageVariants = {
+  enter: { y: 48, opacity: 0 },
+  center: { y: 0, opacity: 1 },
+  exit: { y: -48, opacity: 0 },
+}
+
 function Projects() {
   const [index, setIndex] = useState(0)
+  const [imageIndex, setImageIndex] = useState(0)
   const project = projects[index]
   const move = (direction: number) => setIndex((index + direction + projects.length) % projects.length)
   const animatedTitle = useScrambledText("Projects")
-  const imageSrc = typeof project.image === 'string' ? project.image : project.image?.src
+
+  useEffect(() => { setImageIndex(0) }, [index])
+
+  const gallery = project.images && project.images.length > 0
+    ? project.images
+    : project.image
+    ? [project.image]
+    : []
+  const currentImage = gallery[imageIndex]
+  const imageSrc = typeof currentImage === 'string' ? currentImage : currentImage?.src
+  const cycleImage = () => { if (gallery.length > 1) setImageIndex((imageIndex + 1) % gallery.length) }
 
   return (
     <section className="projects-view" aria-labelledby="projects-title">
@@ -341,8 +378,33 @@ function Projects() {
       <div className="carousel">
         <button className="carousel-arrow carousel-arrow--left" onClick={() => move(-1)} aria-label="Previous project">←</button>
         <div className="project-art-wrap">
-          <div className={`project-art ${project.tone}`}>
-            {imageSrc ? <img src={imageSrc} alt="Project research interface" /> : <><span className="art-word">{project.title.split(' ')[0]}</span><span className="art-coordinates">{String(index + 1).padStart(2, '0')} / 03</span></>}
+          <div
+            className={`project-art ${project.tone} ${gallery.length > 1 ? 'project-art--gallery' : ''}`}
+            onClick={cycleImage}
+            role={gallery.length > 1 ? 'button' : undefined}
+            aria-label={gallery.length > 1 ? 'Show next image' : undefined}
+          >
+            {imageSrc ? (
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.img
+                  key={imageIndex}
+                  src={imageSrc}
+                  alt={`${project.title} preview`}
+                  variants={galleryImageVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.45, ease: 'easeInOut' }}
+                />
+              </AnimatePresence>
+            ) : (
+              <><span className="art-word">{project.title.split(' ')[0]}</span><span className="art-coordinates">{String(index + 1).padStart(2, '0')} / 03</span></>
+            )}
+            {gallery.length > 1 && (
+              <div className="image-dots" aria-hidden="true">
+                {gallery.map((_, dotIndex) => <span key={dotIndex} className={dotIndex === imageIndex ? 'is-active' : ''} />)}
+              </div>
+            )}
           </div>
         </div>
         <button className="carousel-arrow carousel-arrow--right" onClick={() => move(1)} aria-label="Next project">→</button>

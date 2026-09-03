@@ -255,7 +255,12 @@ button, a { font: inherit; }
 .carousel { display: flex; align-items: center; gap: 20px; margin: 4vh 0 3vh; }
 .project-art-wrap { flex: 1; }
 .project-art { position: relative; min-height: 36vh; max-height: 430px; display: grid; place-items: center; overflow: hidden; border: 1px solid #9d251e; box-shadow: 0 0 22px #b9271d66; }
-.project-art img { width: 100%; height: 100%; object-fit: cover; opacity: .88; }
+.project-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit:fill; opacity: .55; filter: saturate(.15); transition: filter .35s ease, opacity .35s ease; }
+.project-art:hover img, .project-art:focus-within img { opacity: .88; filter: saturate(1); }
+.project-art--gallery { cursor: pointer; }
+.image-dots { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+.image-dots span { width: 6px; height: 6px; border-radius: 50%; background: #777; transition: background .2s, transform .2s; }
+.image-dots span.is-active { background: var(--red); transform: scale(1.3); }
 .project-art--paper { background: #262626; }
 .project-art--orbit { background: radial-gradient(circle, #ad3024 1px, transparent 2px) 0 0/20px 20px, #100908; }
 .project-art--signal { background: linear-gradient(135deg, #41100d, #070707 60%, #661b16); }
