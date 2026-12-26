@@ -1,40 +1,35 @@
 'use client'
 
-import logo from '../public/RAG1.png'
-import payrollImage from '../public/Payroll1.png'
-import homecareImage1 from '../public/Homecare1.png'
-import homecareImage2 from '../public/Homecare2.png'
-import scoreboardImage1 from '../public/Scoreboard1.png'
-import scoreboardImage2 from '../public/Scoreboard2.png'
-import scoreboardImage3 from '../public/Scoreboard3.png'
-import { useState, useEffect, useRef } from 'react'
-import { StaticImageData } from 'next/image'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import StarCursor from './star-cursor'
-import { AnimatePresence, motion } from 'framer-motion'
-import React, { ChangeEvent, FormEvent } from 'react';
-import { GitHubCalendar } from 'react-github-calendar'
-type PageView = 'home' | 'projects' | 'skills' | 'experiences' | 'contact'
-const pageVariants = {
-  initial: { x: '100%', opacity: 0 }, // Start off-screen right
-  animate: { x: 0, opacity: 1 },       // Slide into view
-  exit: { x: '-100%', opacity: 1 }     // Slide off-screen left
-}
+import Space, { travelTo } from './space'
+import ExperienceArc from './experience-arc'
+import type { BeltState } from './asteroid-belt'
+import { projects, type Project } from './projects'
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
+import React from 'react'
+import dynamic from 'next/dynamic'
+// Browser only: its server-rendered HTML doesn't match and breaks hydration
+const GitHubCalendar = dynamic(() => import('react-github-calendar').then((mod) => mod.GitHubCalendar), { ssr: false })
+type PageView = 'home' | 'about' | 'projects' | 'skills' | 'experiences'
+const pageOrder: PageView[] = ['home', 'about', 'projects', 'skills', 'experiences']
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('')
-let scrambleBuffer = ''
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
-function useScrambledText(target: string) {
+// Types the title out when its page becomes active
+function useScrambledText(target: string, active: boolean, { wait = 500, attempts = 5, tick = 20 } = {}) {
   const [text, setText] = useState('')
   const textRef = useRef('')
 
   useEffect(() => {
+    if (!active || textRef.current === target) return
     let cancelled = false
-    const update = (value: string) => { textRef.current = value; scrambleBuffer = value; setText(value) }
+    const update = (value: string) => { textRef.current = value; setText(value) }
 
     const animate = async () => {
-      await delay(500)
-      let next = scrambleBuffer
+      await delay(wait)
+      let next = textRef.current
       while (next.length > 0) {
         if (cancelled) return
         next = next.slice(0, -1)
@@ -46,39 +41,27 @@ function useScrambledText(target: string) {
         if (character === ' ') {
           next += ' '
           update(next)
-          await delay(20)
+          await delay(tick)
           continue
         }
 
-        for (let attempt = 0; attempt < 5; attempt += 1) {
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
           if (cancelled) return
           update(next + alphabet[Math.floor(Math.random() * alphabet.length)])
-          await delay(20)
+          await delay(tick)
         }
 
         if (cancelled) return
         update(next += character)
-        await delay(20)
+        await delay(tick)
       }
     }
 
     animate()
     return () => { cancelled = true }
-  }, [target])
+  }, [target, active, wait, attempts, tick])
 
   return text
-}
-type Project = {
-  title: string
-  type: string
-  year: string
-  description: string
-  tags: string[]
-  github: string
-  demo: string
-  image?: string | StaticImageData
-  images?: (string | StaticImageData)[]
-  tone: string
 }
 type SkillCategory =
   | "languages"
@@ -167,151 +150,22 @@ export const technicalSkills: SkillGroup[] = [
   },
 ];
 
-const projects: Project[] = [
-  {
-    title: 'Web Payroll System',
-    type: '',
-    year: '2026',
-    description: 'Developed a subdivision payroll system that automates biometric timesheet parsing, time log and leave tracking, overtime calculation, and individual payroll computation.',
-    tags: ['ReactJS', 'Supabase', 'PostgreSQL', 'Vercel'],
-    github: 'https://github.com/',
-    demo: 'https://example.com/',
-    image: payrollImage,
-    tone: 'project-art--signal',
-  },
-  {
-    title: 'RAG Framework',
-    type: '',
-    year: '2025',
-    description: 'Developed a hybrid RAG framework for financial data analysis, combining graph and vector-based retrieval with optimized preprocessing to boost accuracy and efficiency. Leveraged AWS EC2 and DigitalOcean Droplets to deploy a self-hosted LLM and containerize the vector and graph databases using Docker.',
-    tags: ['Python', 'Milvus', 'Neo4J', 'Langchain', 'AWS EC2', 'DigitalOcean', 'Docker'],
-    github: 'https://github.com/Shabimbawa/RAG_Framework',
-    demo: 'https://example.com/',
-    image: logo,
-    tone: 'project-art--signal',
-  },
-  {
-    title: 'Homecare Mobile App',
-    type: '',
-    year: '2025',
-    description: 'Designed and prototyped the complete UI/UX in Figma with a focus on accessibility for elderly and disabled users, then developed the cross-platform app in React Native and configured an AWS EC2 instance to host the backend.',
-    tags: ['React Native', 'PHP (CodeIgniter 3)', 'AWS EC2', 'Figma'],
-    github: 'https://github.com/',
-    demo: 'https://example.com/',
-    images: [homecareImage1, homecareImage2],
-    tone: 'project-art--paper',
-  },
-  {
-    title: 'Pickleball Court Scoreboard System',
-    type: '',
-    year: '2025',
-    description: 'Built a real-time pickleball scoreboard system where a dedicated controller endpoint pushes score updates over WebSockets to instantly sync the live scoreboard display for spectators and officials.',
-    tags: ['ReactJS', 'Express', 'WebSockets'],
-    github: 'https://github.com/',
-    demo: 'https://example.com/',
-    images: [scoreboardImage1, scoreboardImage2, scoreboardImage3],
-    tone: 'project-art--orbit',
-  },
-  {
-    title: 'Target Trial Emulation',
-    type: '',
-    year: '2025',
-    description: 'Implemented a Target Trial Emulation simulation by translating R to Python and integrating clustering methods to enhance time-to-event simulations.',
-    tags: ['Python', 'Jupyter Notebook'],
-    github: 'https://github.com/CedRaf/Target-Trial-Emulation',
-    demo: 'https://example.com/',
-    tone: 'project-art--signal',
-  },
-  {
-    title: 'Event Management System',
-    type: '',
-    year: '2024',
-    description: 'Built an event management system with a modern web stack, streamlining event scheduling and user access with Google Sign-In authentication.',
-    tags: ['ReactJS', 'NodeJS', 'Express', 'Prisma', 'MySQL', 'Figma'],
-    github: 'https://github.com/CedRaf/Event-Management-System',
-    demo: 'https://example.com/',
-    tone: 'project-art--orbit',
-  },
-  {
-    title: 'Inventory Management System',
-    type: '',
-    year: '2023',
-    description: 'Developed an inventory management system focused on improving stock visibility and streamlining inventory operations.',
-    tags: ['ReactJS', 'NodeJS', 'Express', 'Prisma', 'MySQL'],
-    github: 'https://github.com/CedRaf/Inventory-Management-System-Web2',
-    demo: 'https://example.com/',
-    tone: 'project-art--signal',
-  },
-]
 function Nav({ active, onChange }: { active: PageView; onChange: (page: PageView) => void }) {
   return (
     <nav className="site-nav" aria-label="Primary navigation">
       <button className={active === 'home' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('home')}>Home</button>
+      <button className={active === 'about' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('about')}>About Me</button>
       <button className={active === 'projects' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('projects')}>Projects</button>
       <button className={active === 'skills' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('skills')}>Skills</button>
       <button className={active === 'experiences' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('experiences')}>Experiences</button>
-      <button className={active === 'contact' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('contact')}>Contact</button>
     </nav>
   )
 }
 
 function Frame({ children, active, onChange }: { children: React.ReactNode; active: PageView; onChange: (page: PageView) => void }) {
-  const frameRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const frame = frameRef.current
-    if (!frame) return
-
-    const existing = frame.querySelectorAll('.star-hit-container')
-    existing.forEach((el) => el.remove())
-
-    const STAR_COUNT = 40
-    const getRandom = (min: number, max: number) => Math.random() * (max - min) + min
-
-    for (let i = 0; i < STAR_COUNT; i++) {
-      const container = document.createElement('div')
-      container.classList.add('star-hit-container')
-
-      container.style.left = `${getRandom(2, 98)}%`
-      container.style.top = `${getRandom(2, 98)}%`
-
-      const scale = getRandom(0.5, 1.2).toFixed(2)
-      container.style.setProperty('--star-scale', scale)
-
-      container.style.setProperty('--move-x', `${getRandom(-25, 25).toFixed(0)}px`)
-      container.style.setProperty('--move-y', `${getRandom(-25, 25).toFixed(0)}px`)
-
-      container.style.setProperty('--star-opacity', getRandom(0.3, 0.85).toFixed(2))
-
-      const duration = getRandom(4, 10).toFixed(1)
-      const delay = getRandom(0, 5).toFixed(1)
-      container.style.animation = `floatStar ${duration}s ease-in-out ${delay}s infinite`
-
-      const starCore = document.createElement('div')
-      starCore.classList.add('glowing-star-core')
-
-      container.appendChild(starCore)
-      frame.appendChild(container)
-    }
-  }, [])
-
-  const glowCoords = 
-    active === 'home'
-      ? { x: '20%', y: '30%' }
-      : active === 'projects'
-      ? { x: '30%', y: '10%' }
-      : { x: '50%', y: '30%' } 
-
   return (
     <main className="portfolio-shell">
-      <div
-        className="portfolio-frame"
-        ref={frameRef}
-        style={{
-          '--glow-x': glowCoords.x,
-          '--glow-y': glowCoords.y,
-        } as React.CSSProperties}
-      >
+      <div className="portfolio-frame">
         <StarCursor />
         <header className="topbar">
           <span className="mark" aria-label="Rhenz Largo portfolio">
@@ -325,24 +179,15 @@ function Frame({ children, active, onChange }: { children: React.ReactNode; acti
   )
 }
 
-function Home({ onProjects }: { onProjects: () => void }) {
-  const animatedTitle = useScrambledText("Rhenz Largo")
+function About({ active, onProjects }: { active: boolean; onProjects: () => void }) {
+  const animatedTitle = useScrambledText("Rhenz Largo", active)
   return (
     <section className="home-view" aria-labelledby="home-title">
       <div className="home-copy">
        
-        <h1 id="home-title">{animatedTitle} <span></span></h1>
+        <h1 id="home-title" data-sphere="title">{animatedTitle} <span></span></h1>
         <p className="intro">Hi I'm Rhenz! A fresh graduate with a Bachelor's in Computer Science and a passion for fullstack Software Development and UI/UX design</p>
-        <div className="home-actions">
-          <button className="red-button" onClick={onProjects}>Explore my work <span>↗</span></button>
-          
-        </div>
-      </div>
-      <div className="portrait-wrap" aria-label="Portrait placeholder">
-        <div className="portrait-shadow" aria-hidden="true" />
-        <div className="portrait-grid"></div>
-        <div className="portrait-image" />
-        <div className="portrait-caption">Still building.</div>
+
       </div>
     </section>
   )
@@ -354,41 +199,138 @@ const galleryImageVariants = {
   exit: { y: -48, opacity: 0 },
 }
 
-function Projects() {
-  const [index, setIndex] = useState(0)
-  const [imageIndex, setImageIndex] = useState(0)
-  const project = projects[index]
-  const move = (direction: number) => setIndex((index + direction + projects.length) % projects.length)
-  const animatedTitle = useScrambledText("Projects")
+const QUICK_SCRAMBLE = { wait: 0, attempts: 2, tick: 12 }
+const LABEL_SCRAMBLE = { wait: 0 } // same typing speed as the page titles, minus their opening pause
 
-  useEffect(() => { setImageIndex(0) }, [index])
+function AsteroidLabel({ project }: { project: Project }) {
+  const title = useScrambledText(project.title, true, LABEL_SCRAMBLE)
+  const date = useScrambledText(project.date, true, LABEL_SCRAMBLE)
+  return (
+    <span className="asteroid-label" aria-hidden="true">
+      <span>{title}</span>
+      <span>{date}</span>
+    </span>
+  )
+}
 
-  const gallery = project.images && project.images.length > 0
-    ? project.images
-    : project.image
-    ? [project.image]
-    : []
-  const currentImage = gallery[imageIndex]
-  const imageSrc = typeof currentImage === 'string' ? currentImage : currentImage?.src
-  const cycleImage = () => { if (gallery.length > 1) setImageIndex((imageIndex + 1) % gallery.length) }
+/** Orbiting asteroids (drawn by asteroid-belt.ts); each one opens its project. */
+function Projects({ active, belt }: { active: boolean; belt: BeltState }) {
+  const [hovered, setHovered] = useState<number | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
+  const [origin, setOrigin] = useState('50% 50%')
+  const viewRef = useRef<HTMLElement>(null)
+  const animatedTitle = useScrambledText("Projects", active)
+
+  // Travelling away closes the project
+  useEffect(() => {
+    if (!active) { setOpen(null); setHovered(null) }
+  }, [active])
+
+  useEffect(() => {
+    belt.hovered = hovered
+    belt.open = open !== null
+  }, [belt, hovered, open])
+
+  const openProject = (index: number, button: HTMLButtonElement) => {
+    const view = viewRef.current!.getBoundingClientRect()
+    const rock = button.getBoundingClientRect()
+    setOrigin(`${rock.x + rock.width / 2 - view.x}px ${rock.y + rock.height / 2 - view.y}px`)
+    setHovered(null)
+    setOpen(index)
+  }
+  const closeProject = useCallback(() => setOpen(null), [])
 
   return (
-    <section className="projects-view" aria-labelledby="projects-title">
-      <div className="projects-heading"><div><p className="eyebrow">Selected work</p><h1 id="projects-title">{animatedTitle}<span>.</span></h1></div></div>
-      <div className="carousel">
-        <button className="carousel-arrow carousel-arrow--left" onClick={() => move(-1)} aria-label="Previous project">←</button>
-        <div className="project-art-wrap">
+    <section className="belt-view" aria-labelledby="projects-title" ref={viewRef}>
+      <div className={open === null ? 'belt-center' : 'belt-center is-hidden'}>
+        <p className="eyebrow">Selected work</p>
+        <h1 id="projects-title" data-sphere="title" data-full="Projects.">{animatedTitle}<span>.</span></h1>
+      </div>
+      <div inert={open !== null}>
+        {projects.map((project, i) => (
+          <button
+            key={project.title}
+            ref={(element) => { belt.buttons[i] = element }}
+            type="button"
+            className="asteroid-target"
+            aria-label={`${project.title}, ${project.date}`}
+            onMouseEnter={() => setHovered(i)}
+            onMouseLeave={() => setHovered(null)}
+            onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) setHovered(i) }}
+            onBlur={() => setHovered(null)}
+            onClick={(event) => openProject(i, event.currentTarget)}
+          >
+            {hovered === i && <AsteroidLabel project={project} />}
+          </button>
+        ))}
+      </div>
+      <AnimatePresence>
+        {open !== null && (
+          <ProjectWindow key={projects[open].title} project={projects[open]} origin={origin} onClose={closeProject} />
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}
+
+/** Grows out of the clicked asteroid; clicking outside it or pressing Escape closes it. */
+function ProjectWindow({ project, origin, onClose }: { project: Project; origin: string; onClose: () => void }) {
+  const [imageIndex, setImageIndex] = useState(0)
+  const windowRef = useRef<HTMLElement>(null)
+  const gallery = project.images ?? []
+
+  useEffect(() => {
+    const element = windowRef.current!
+    const openedAt = performance.now()
+    const previousFocus = document.activeElement as HTMLElement | null
+    element.focus({ preventScroll: true })
+
+    const onClick = (event: MouseEvent) => {
+      if (event.timeStamp > openedAt && !event.composedPath().includes(element)) onClose()
+    }
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.addEventListener('click', onClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('click', onClick)
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus({ preventScroll: true })
+    }
+  }, [onClose])
+
+  return (
+    <motion.article
+      ref={windowRef}
+      className="project-window"
+      role="dialog"
+      aria-labelledby="project-window-title"
+      tabIndex={-1}
+      style={{ transformOrigin: origin }}
+      initial={{ scale: 0.03, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      exit={{ scale: 0.03, opacity: 0 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <div className="space-scroll project-body">
+        <header className="project-window-head">
+          <div>
+            <p className="project-meta">{project.date}</p>
+            <h2 id="project-window-title">{project.title}</h2>
+          </div>
+          <button type="button" className="project-close" onClick={onClose} aria-label="Close project">×</button>
+        </header>
+        <div className="project-columns">
           <div
             className={`project-art ${project.tone} ${gallery.length > 1 ? 'project-art--gallery' : ''}`}
-            onClick={cycleImage}
+            onClick={() => { if (gallery.length > 1) setImageIndex((imageIndex + 1) % gallery.length) }}
             role={gallery.length > 1 ? 'button' : undefined}
             aria-label={gallery.length > 1 ? 'Show next image' : undefined}
           >
-            {imageSrc ? (
+            {gallery.length > 0 ? (
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.img
                   key={imageIndex}
-                  src={imageSrc}
+                  src={gallery[imageIndex].src}
                   alt={`${project.title} preview`}
                   variants={galleryImageVariants}
                   initial="enter"
@@ -398,7 +340,7 @@ function Projects() {
                 />
               </AnimatePresence>
             ) : (
-              <><span className="art-word">{project.title.split(' ')[0]}</span><span className="art-coordinates">{String(index + 1).padStart(2, '0')} / 03</span></>
+              <span className="art-word">{project.title.split(' ')[0]}</span>
             )}
             {gallery.length > 1 && (
               <div className="image-dots" aria-hidden="true">
@@ -406,25 +348,31 @@ function Projects() {
               </div>
             )}
           </div>
+          <div>
+            <p className="project-description">{project.description}</p>
+            {project.points && <ul className="project-points">{project.points.map((point) => <li key={point}>{point}</li>)}</ul>}
+          </div>
         </div>
-        <button className="carousel-arrow carousel-arrow--right" onClick={() => move(1)} aria-label="Next project">→</button>
+        <div className="project-foot">
+          <div className="tag-list">{project.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
+          {(project.github || project.demo) && (
+            <div className="project-links">
+              {project.github && <a href={project.github} target="_blank" rel="noreferrer" className="outline-button">GitHub <span>↗</span></a>}
+              {project.demo && <a href={project.demo} target="_blank" rel="noreferrer" className="red-button">View project <span>↗</span></a>}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="project-details"><div><p className="project-meta">{String(index + 1).padStart(2, '0')} <span>/</span> {project.type} <span>/</span> {project.year}</p><h2>{project.title}</h2><p className="project-description">{project.description}</p><div className="tag-list">{project.tags.map((tag) => <span key={tag}>{tag}</span>)}</div></div><div className="project-links"><a href={project.github} target="_blank" rel="noreferrer" className="outline-button">GitHub <span>↗</span></a><a href={project.demo} target="_blank" rel="noreferrer" className="red-button">View project <span>↗</span></a></div></div>
-      <div className="carousel-dots" aria-label="Project pagination">{projects.map((item, dotIndex) => <button key={item.title} onClick={() => setIndex(dotIndex)} aria-label={`Show ${item.title}`} className={dotIndex === index ? 'dot is-active' : 'dot'} />)}</div>
-    </section>
+    </motion.article>
   )
 }
 
-function Skills() {
-  const [index, setIndex] = useState(0)
-  const project = projects[index]
-  const move = (direction: number) => setIndex((index + direction + projects.length) % projects.length)
-  const animatedTitle = useScrambledText("Skills")
-  const imageSrc = typeof project.image === 'string' ? project.image : project.image?.src
+function Skills({ active }: { active: boolean }) {
+  const animatedTitle = useScrambledText("Skills", active)
 
   return (
     <section className="projects-view" aria-labelledby="skills-title">
-      <div className="projects-heading"><div><p className="eyebrow">Capabilities</p><h1 id="skills-title">{animatedTitle}<span>.</span></h1></div></div>
+      <div className="projects-heading"><div><p className="eyebrow">Capabilities</p><h1 id="skills-title" data-sphere="title">{animatedTitle}<span>.</span></h1></div></div>
       <div className='skills-container'>
         <p className="skill-category-text">Github Activities</p>
         <GitHubCalendar username="Shabimbawa" />
@@ -457,176 +405,46 @@ function Skills() {
     </section>
   )
 }
-function Experiences() {
-  const [mode, setMode] = useState<'experience' | 'education'>('experience')
-  const animatedTitle = useScrambledText("Experiences")
-  const [index, setIndex] = useState(0)
-  const project = projects[index]
-  const move = (direction: number) => setIndex((index + direction + projects.length) % projects.length)
-  const imageSrc = typeof project.image === 'string' ? project.image : project.image?.src
+/** Two sides of one panel, hinged on the sphere (see wire-sphere.tsx): Experience in front, Education behind. */
+function Experiences({ active, flipped }: { active: boolean; flipped: boolean }) {
+  const experienceTitle = useScrambledText('Professional Experience', active && !flipped, QUICK_SCRAMBLE)
+  const educationTitle = useScrambledText('Education', active && flipped, QUICK_SCRAMBLE)
   return (
-    <section className="experiences-view">
-      {/* <Heading eyebrow="Life" title="Experiences" /> */}
-      <div className="projects-heading"><div><p className="eyebrow">Projects</p><h1 id="skills-title">{animatedTitle}<span>.</span></h1></div></div>
-      <div className="mode-toggle" role="tablist" aria-label="Experience and education">
-        <button
-          role="tab"
-          aria-selected={mode === 'experience'}
-          className={mode === 'experience' ? 'is-active' : ''}
-          onClick={() => setMode('experience')}
-        >
-          Experience
-        </button>
-        <button
-          role="tab"
-          aria-selected={mode === 'education'}
-          className={mode === 'education' ? 'is-active' : ''}
-          onClick={() => setMode('education')}
-        >
-          Education
-        </button>
-      </div>
-
-      <AnimatePresence mode="wait">
-        {mode === 'experience' ? (
-          <motion.div
-            key="experience"
-            className="experience-grid"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-          >
-
-
-          <article className="experience-card">
-            <p className="experience-duration">September 2025 — January 2026</p>
-            <h2>Software Developer Intern</h2>
-            <h3>Alliance Software Inc.</h3>
-            <ul>
-              <li>Built an AI-powered analytics dashboard for Alliance POS merchants using TypeScript (React) and Java (Spring Boot).</li>
-              <li>Researched and proposed agentic AI solutions to automate workflows across the Alliance ecosystem.</li>
-              <li>Built an AI helpdesk agent in Microsoft Copilot Studio for automated support and ticket logging.</li>
-            </ul>
-          </article>
-          <article className="experience-card">
-            <p className="experience-duration">February 2026 — July 2026</p>
-            <h2>Software Developer Intern</h2>
-            <h3>Sugbodoc Technologies Inc.</h3>
-            <ul>
-              <li>Built a homecare booking app with React Native and PHP (CodeIgniter 3), designed in Figma and deployed on AWS EC2.</li>
-              <li>Onboarded new and existing clients with system setup, training, and platform adoption support.</li>
-            </ul>
-          </article>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="education"
-            className="education-timeline"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            {[
-              ['Kinder', 'Paref Southcrest'],
-              ['Elementary — Junior High School', 'Sacred Heart School - Hijas de Jesus'],
-              ['Senior High School — College', 'University of San Carlos'],
-            ].map(([period, school]) => (
-              <article className="timeline-item" key={period}>
-                <div className="timeline-dot" />
-                <div className="timeline-content">
-                  <p>{period}</p>
-                  <h2>{school}</h2>
+    <div className={flipped ? 'experiences-layout is-flipped' : 'experiences-layout'}>
+      <div className="hinge">
+        <div className="hinge-panel">
+          <div className="hinge-side" inert={flipped}>
+            <ExperienceArc heading={<div><p className="eyebrow">Background</p><h1 id="experiences-title">{experienceTitle}<span>.</span></h1></div>} />
+          </div>
+          <div className="hinge-side hinge-side--back" inert={!flipped}>
+            <div className="space-scroll">
+              <section className="experiences-view" aria-labelledby="education-title">
+                <div className="projects-heading"><div><p className="eyebrow">Background</p><h1 id="education-title">{educationTitle}<span>.</span></h1></div></div>
+                <div className="education-timeline">
+                  {[
+                    ['Kinder', 'Paref Southcrest'],
+                    ['Elementary — Junior High School', 'Sacred Heart School - Hijas de Jesus'],
+                    ['Senior High School — College', 'University of San Carlos'],
+                  ].map(([period, school]) => (
+                    <article className="timeline-item" key={period}>
+                      <div className="timeline-dot" />
+                      <div className="timeline-content">
+                        <p>{period}</p>
+                        <h2>{school}</h2>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              </article>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
-  )
-}
-
-
-
-function Contact() {
-  const [index, setIndex] = useState(0)
-  const project = projects[index]
-  const move = (direction: number) => setIndex((index + direction + projects.length) % projects.length)
-  const animatedTitle = useScrambledText("Contact Me")
-  const imageSrc = typeof project.image === 'string' ? project.image : project.image?.src
-  interface ContactFormData {
-    subject: string;
-    message: string;
-  }
-
-
-  const [formData, setFormData] = useState<ContactFormData>({
-    subject: '',
-    message: '',
-  });
-
-  const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    
-    console.log('Form submitted:', formData);
-  };
-  return (
-    <section className="projects-view" aria-labelledby="skills-title">
-      <div className="projects-heading">
-        <div>
-          <p className="eyebrow">Reach out</p>
-          <div style={{display: 'flex'}}>
-            <h1 id="skills-title">{animatedTitle}<span>.</span></h1>
-           
-           
+              </section>
+            </div>
           </div>
-
         </div>
+        <span className="hinge-slot" data-sphere="center" />
       </div>
-      <div className='contact-container'>
-        <form onSubmit={handleSubmit} className="contact-form">
-          <div className="form-group">
-            <label htmlFor="subject">Subject</label>
-            <input
-              type="text"
-              id="subject"
-              name="subject"
-              value={formData.subject}
-              onChange={handleChange}
-              placeholder="What do you want to ask?"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="message">Message</label>
-            <textarea
-              id="message"
-              name="message"
-              rows={5}
-              value={formData.message}
-              onChange={handleChange}
-              placeholder="Your message here..."
-              required
-            />
-          </div>
-
-          <button className="red-button" style={{justifyContent: 'center'}}>Send Message</button>
-        </form>
-      </div>
-    </section>
+    </div>
   )
 }
+
 const education = [
   {
     title: 'University of San Carlos',
@@ -635,89 +453,34 @@ const education = [
   }
 ]
 export default function Page() {
-  const [page, setPage] = useState<PageView>('home')
+  const [active, setActive] = useState(0)
+  const [flipped, setFlipped] = useState(false) // Experiences: false = Experience, true = Education
+  const [belt] = useState<BeltState>(() => ({ buttons: [], hovered: null, open: false }))
+  const current = pageOrder[active]
+  const goTo = (page: PageView) => travelTo(pageOrder.indexOf(page))
 
-  const renderContent = () => {
-    switch (page) {
-      case 'home':
-        return (
-          /* 1. Add a unique key matching the page state */
-          <motion.div
-            key="home" 
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ type: 'tween', ease: 'easeIn', duration: 0.6 }}
-            style={{ width: '100%', height: '100%' }} // Keep full size during transition
-          >
-            <Home onProjects={() => setPage('projects')} />
-          </motion.div>
-        )
-      case 'projects':
-        return (
-          <motion.div
-            key="projects"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ type: 'tween', ease: 'easeIn', duration: 0.6 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-            <Projects />
-          </motion.div>
-        )
-      case 'skills':
-        return (
-          <motion.div
-            key="skills"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ type: 'tween', ease: 'easeIn', duration: 0.6 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-            <Skills />
-          </motion.div>
-        )
-      case 'experiences':
-        return (
-          <motion.div
-            key="experiences"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ type: 'tween', ease: 'easeIn', duration: 0.6 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-            <Experiences />
-          </motion.div>
-        )
-      case 'contact':
-        return (
-          <motion.div
-            key="contact"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ type: 'tween', ease: 'easeIn', duration: 0.6 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-            <Contact />
-          </motion.div>
-        )
-    }
+  const content: Record<PageView, React.ReactNode> = {
+    home: null, // just the sphere (see wire-sphere.tsx)
+    about: <div className="space-scroll space-scroll--bare"><About active={current === 'about'} onProjects={() => goTo('projects')} /></div>,
+    projects: <Projects active={current === 'projects'} belt={belt} />,
+    skills: <div className="space-scroll space-scroll--bare space-scroll--fade"><Skills active={current === 'skills'} /></div>,
+    experiences: <Experiences active={current === 'experiences'} flipped={flipped} />,
   }
 
   return (
-  <Frame active={page} onChange={setPage}>
-    <AnimatePresence mode="wait">
-      {renderContent()}
-    </AnimatePresence>
-  </Frame>
+    <MotionConfig reducedMotion="user">
+      <Frame active={current} onChange={goTo}>
+        <Space
+          pages={pageOrder.map((id) => ({ id, content: content[id] }))}
+          active={active}
+          onActiveChange={setActive}
+          belt={belt}
+          beltPage={pageOrder.indexOf('projects')}
+          beltCount={projects.length}
+          flipped={flipped}
+          onFlip={() => setFlipped(!flipped)}
+        />
+      </Frame>
+    </MotionConfig>
   )
 }

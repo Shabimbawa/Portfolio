@@ -27,9 +27,8 @@ export default function StarCursor() {
         spark.className = 'comet-spark'
         spark.style.left = `${e.clientX}px`
         spark.style.top = `${e.clientY}px`
+        spark.addEventListener('animationend', () => spark.remove()) // fade time is set in globals.css
         document.body.appendChild(spark)
-
-        setTimeout(() => spark.remove(), 450)
       }
 
       lastPos.current = { x: e.clientX, y: e.clientY }
