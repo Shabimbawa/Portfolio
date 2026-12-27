@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js'
 import { createAsteroidBelt, type BeltState } from './asteroid-belt'
 import { createBurn } from './burn'
-import { createPhotoCarousel } from './photo-carousel'
+import { createPhotoGlobe } from './photo-globe'
+import type { PickerState } from './photo-picker'
 import { createStarStreaks } from './star-streaks'
 import WireSphere, { type WireSphereHandle } from './wire-sphere'
 
@@ -24,6 +25,11 @@ const EXPERIENCES = 4
 // Space burns away to white along this stretch of the way to Experiences
 const BURN_START = EXPERIENCES - 0.65
 const BURN_END = EXPERIENCES - 0.05
+// The sphere's size on Experiences, where it is the button between experience and education
+const TOGGLE_SIZE = 0.156 // as a share of the screen's width: all the room beside the panel...
+const TOGGLE_MARGIN = 38 // ...minus this many px, for the scrollbar and growing on hover
+const TOGGLE_MIN = 76
+const TOGGLE_MAX = 240
 
 const FOV = 60
 const STAR_COUNT = 6000
@@ -91,11 +97,13 @@ type SpaceProps = {
   belt: BeltState
   beltPage: number // which page the asteroids orbit
   beltCount: number
+  picker: PickerState
   flipped: boolean // Experiences is showing its Education side
   onFlip: () => void
+  onEnter: () => void // the sphere was clicked on Home
 }
 
-export default function Space({ pages, active, onActiveChange, belt, beltPage, beltCount, flipped, onFlip }: SpaceProps) {
+export default function Space({ pages, active, onActiveChange, belt, beltPage, beltCount, picker, flipped, onFlip, onEnter }: SpaceProps) {
   const starsRef = useRef<HTMLDivElement>(null)
   const framesRef = useRef<HTMLDivElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
@@ -125,7 +133,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
 
     let needsRender = true
     const asteroids = createAsteroidBelt(beltCount, prefersReducedMotion(), () => { needsRender = true })
-    const photos = createPhotoCarousel(framesHost, prefersReducedMotion(), () => { needsRender = true })
+    const photos = createPhotoGlobe(framesHost, picker, prefersReducedMotion(), () => { needsRender = true })
     const pixelRatio = () => Math.min(devicePixelRatio, 2)
 
     const layout = () => {
@@ -138,7 +146,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
         path.points[i].set(0, 0, distance).applyQuaternion(frame.quaternion).add(frame.position)
       })
       camera.aspect = innerWidth / innerHeight
-      photos.layout(path.points[ABOUT], frames[ABOUT].quaternion, distance, scale)
+      photos.layout(path.points[ABOUT], frames[ABOUT].quaternion, distance, scale, elements[ABOUT])
       asteroids.layout(frames[beltPage], distance, camera.aspect, Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
       camera.updateProjectionMatrix()
       cssRenderer.setSize(innerWidth, innerHeight)
@@ -170,10 +178,14 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
     let frameId = 0
     let lastTime = performance.now()
 
-    // ---------- the sphere: centred on Home, then beside each page's title, then the hinge on Experiences ----------
+    // ---------- the sphere: centred on Home, by the Earth on About Me, then beside each page's title, then the hinge on Experiences ----------
     const spots = elements.map((element) => element.querySelector<HTMLElement>('[data-sphere]'))
     /** Where the sphere belongs while a page is parked in front of the camera, in screen px. */
     const sphereSpot = (page: number) => {
+      if (page === ABOUT) { // above the Earth, or in an open photo's button
+        const { x, y, size } = photos.sphere
+        return { x: (innerWidth - elements[page].offsetWidth) / 2 + x, y: (innerHeight - elements[page].offsetHeight) / 2 + y, size, opacity: 1 }
+      }
       const target = spots[page]
       if (!target) return { x: innerWidth / 2, y: innerHeight / 2, size: Math.min(120, innerWidth * 0.24), opacity: 1 }
 
@@ -198,7 +210,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
       }
       const x = (innerWidth - element.offsetWidth) / 2 + left
       const y = (innerHeight - element.offsetHeight) / 2 + top
-      if (target.dataset.sphere === 'center') return { x, y, size: 40, opacity: 1 }
+      if (target.dataset.sphere === 'center') return { x, y, size: THREE.MathUtils.clamp(innerWidth * TOGGLE_SIZE - TOGGLE_MARGIN, TOGGLE_MIN, TOGGLE_MAX), opacity: 1 }
 
       const size = innerWidth <= 700 ? 22 : 40
       const covered = page === beltPage && belt.open // a project's window is over the title
@@ -236,7 +248,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
       asteroids.group.scale.setScalar(Math.max(asteroids.group.userData.fit * presence, 0.0001))
       if (presence > 0 && asteroids.update(delta, belt)) needsRender = true
 
-      // The photo ring spins beside About Me and fades as you leave
+      // The Earth spins beside About Me and fades as you leave
       photos.setOpacity(1 - THREE.MathUtils.smoothstep(Math.abs(x - ABOUT), 0.25, 0.7))
       if (photos.group.visible) photos.update(delta) // asks for a render itself
 
@@ -258,6 +270,10 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
         element.style.opacity = n === nearest ? '1' : onThisLeg ? String(travelling) : '0'
       })
 
+      if (nearest === ABOUT) {
+        camera.updateMatrixWorld()
+        photos.placeCard(camera, elements[ABOUT])
+      }
       if (nearest === beltPage) {
         camera.updateMatrixWorld()
         asteroids.placeButtons(belt.buttons, camera, elements[beltPage].offsetWidth, elements[beltPage].offsetHeight)
@@ -330,7 +346,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
       width = innerWidth
     }
 
-    // ---------- drag the photo ring ----------
+    // ---------- drag the Earth ----------
     // Capture: this runs before OrbitControls sees the same press
     let draggingPhotos = false
     const onPhotoPress = (event: PointerEvent) => {
@@ -382,7 +398,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
       renderer?.dispose()
       renderer?.domElement.remove()
     }
-  }, [onActiveChange, belt, beltPage, beltCount])
+  }, [onActiveChange, belt, beltPage, beltCount, picker])
 
   return (
     <>
@@ -400,7 +416,7 @@ export default function Space({ pages, active, onActiveChange, belt, beltPage, b
         ref={sphereRef}
         mode={active === HOME ? 'home' : active === EXPERIENCES ? 'toggle' : 'title'}
         flipped={flipped}
-        onClick={onFlip}
+        onClick={active === HOME ? onEnter : onFlip}
       />
       <div className="space-progress" ref={progressRef} aria-hidden="true" />
       {/* Empty, but gives the browser one screen of scrolling per page */}

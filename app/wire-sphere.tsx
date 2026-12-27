@@ -13,7 +13,7 @@ export type WireSphereHandle = {
 
 type WireSphereProps = {
   ref: Ref<WireSphereHandle>
-  mode: 'home' | 'title' | 'toggle' // only clickable as the toggle on Experiences
+  mode: 'home' | 'title' | 'toggle' // clickable on Home, to enter, and as the toggle on Experiences
   flipped: boolean
   onClick: () => void
 }
@@ -110,9 +110,9 @@ export default function WireSphere({ ref, mode, flipped, onClick }: WireSpherePr
       ref={buttonRef}
       type="button"
       className={`wire-sphere wire-sphere--${mode}`}
-      disabled={mode !== 'toggle'}
-      aria-hidden={mode !== 'toggle'}
-      aria-label={flipped ? 'Show experience' : 'Show education'}
+      disabled={mode === 'title'}
+      aria-hidden={mode === 'title'}
+      aria-label={mode === 'home' ? 'Enter: go to About Me' : flipped ? 'Show experience' : 'Show education'}
       onClick={onClick}
     >
       <span className="wire-sphere-ball" />

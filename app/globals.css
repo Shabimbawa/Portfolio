@@ -98,7 +98,8 @@ button, a { font: inherit; }
 }
 
 /* Topbar & Headers (Sizing maintained) */
-.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 22px clamp(22px, 8vw, 138px) 0; }
+.topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 22px clamp(22px, 8vw, 138px) 0; transition: opacity .5s, translate .5s cubic-bezier(.16, 1, .3, 1); }
+.topbar.is-hidden { opacity: 0; translate: 0 -20px; } /* on Home, until the sphere is clicked */
 .mark { color: #eee; font: 700 55px/1 'Courier New', monospace; letter-spacing: -.08em; }.mark span, h1 span, .project-meta span { color: var(--red); }
 .site-nav { display: flex; gap: clamp(16px, 3vw, 48px); align-items: center; }
 .nav-link { z-index: 10000; border: 0; padding: 0 0 10px; color: #777; background: transparent; font: 16px 'Courier New', monospace; text-decoration: none; transition: color .2s, border-color .2s; border-bottom: 1px solid transparent; }
@@ -376,7 +377,7 @@ button, a { font: inherit; }
 /* Separate from .space-frame: overflow on the tilted element itself breaks clicking */
 .space-scroll {
   height: 100%;
-  touch-action: pan-y pinch-zoom; /* sideways swipes turn the photo ring on About Me */
+  touch-action: pan-y pinch-zoom; /* sideways swipes turn the Earth on About Me */
   overflow: hidden auto; /* tall pages scroll inside first, then the camera moves on */
   scrollbar-width: thin;
   scrollbar-color: var(--soft-red) transparent;
@@ -398,6 +399,26 @@ button, a { font: inherit; }
 
 @media (max-width: 700px) {
   .space-frame { height: calc(100svh - 190px); }
+}
+
+/* About Me: buttons hugging the Earth, and the photo opened on its pin; photo-globe.ts places both */
+.space-frame .home-view .intro { max-width: min(420px, 29vw); } /* stops short of the globe */
+.photo-picker { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.photo-picker ol { margin: 0; padding: 0; list-style: none; }
+.photo-picker li { position: absolute; top: 0; left: 0; }
+.photo-arc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #fff; stroke-width: 1; }
+.photo-picker li button { display: block; width: 40px; height: 40px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #050505; pointer-events: auto; transition: background .25s, scale .25s; }
+.photo-picker li button:hover:not([aria-expanded="true"]) { scale: 1.25; background: #fff; } /* the open one stays black: the white sphere sits in it */
+.photo-picker button:focus-visible { outline: 1px solid var(--red); outline-offset: 4px; }
+.photo-pin { position: absolute; top: 0; left: 0; }
+/* A polaroid shaped like a speech bubble: the frame is deeper below the photo, and --tail points down at the pin and stops short of it */
+.photo-card { --edge: calc(var(--globe, 200px) * .035); --tail: calc(var(--globe, 200px) * .11); --rise: calc(var(--globe, 200px) * .19); position: absolute; bottom: var(--rise); left: 0; width: max-content; margin: 0; padding: var(--edge) var(--edge) calc(var(--edge) * 4.5); translate: -50% 0; transform-origin: 50% calc(100% + var(--rise)); border: 1px solid var(--red); background: #050505; box-shadow: 0 8px 40px #000c; pointer-events: auto; }
+.photo-card::before, .photo-card::after { content: ''; position: absolute; top: 100%; left: 50%; width: var(--tail); height: var(--tail); translate: -50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: var(--red); }
+.photo-card::after { translate: -50% -2.24px; background: #050505; } /* shifted up to leave a 1px red edge on the slopes */
+.photo-card img { display: block; width: auto; height: auto; max-width: calc(var(--globe, 200px) * 1.35); max-height: calc(var(--globe, 200px) * 1.15); }
+@media (max-width: 700px) {
+  .space-frame .home-view .intro { max-width: 420px; }
+  .photo-card img { max-width: calc(var(--globe, 200px) * 1.15); max-height: calc(var(--globe, 200px) * 1.55); }
 }
 
 /* Projects: buttons laid over the orbiting asteroids (see asteroid-belt.ts) */
@@ -447,7 +468,7 @@ button, a { font: inherit; }
 .project-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-top: 24px; padding-top: 8px; border-top: 1px solid #3b3b3b; }
 .project-foot .project-links { flex-shrink: 0; margin-top: 16px; }
 
-/* Experiences: a two-sided panel hinged on a small sphere. Clicking the sphere swings the panel half a turn
+/* Experiences: a two-sided panel hinged on a sphere. Clicking the sphere swings the panel half a turn
    around it, away from the viewer, while the sphere slides to the other edge. */
 .experiences-layout { --hinge: clamp(56px, 8vw, 110px); --turn: 1.2s; position: relative; height: 100%; perspective: 87svh; }
 .hinge, .hinge-panel { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform var(--turn) cubic-bezier(.65, 0, .35, 1); }
@@ -459,7 +480,7 @@ button, a { font: inherit; }
 .hinge-side { transition: visibility 0s calc(var(--turn) / 2); }
 .hinge-side[inert] { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .hinge-side { transition: none; } }
-.hinge-side--back { padding: 0 calc(var(--hinge) / 2) 0 0; transform: rotateY(180deg); }
+.hinge-side--back { padding: 0 clamp(52px, 7.8vw - 3px, 134px) 0 0; transform: rotateY(180deg); } /* keeps its scrollbar clear of the sphere, whose size is TOGGLE_SIZE in space.tsx */
 .hinge-slot { position: absolute; top: 50%; left: calc(var(--hinge) / 2); } /* where the sphere sits */
 
 /* The sphere that follows you around: space.tsx sets its place and size */
@@ -468,7 +489,7 @@ button, a { font: inherit; }
 .wire-sphere--toggle::after { content: ''; position: absolute; inset: -12px; } /* easier to hit */
 .wire-sphere:focus-visible { outline: 1px solid var(--red); outline-offset: 6px; }
 .wire-sphere-ball { display: block; width: 100%; height: 100%; transition: transform .3s; }
-.wire-sphere--toggle:hover .wire-sphere-ball { transform: scale(1.35); }
+.wire-sphere--toggle:hover .wire-sphere-ball { transform: scale(1.05); }
 .wire-sphere--home:hover .wire-sphere-ball { transform: scale(1.5); }
 .wire-sphere canvas { display: block; width: 100%; height: 100%; filter: invert(1); transition: filter .4s; } /* white until space has burned away */
 .is-light .wire-sphere canvas { filter: none; }

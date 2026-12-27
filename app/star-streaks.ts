@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const CATCH_UP = 40 // lower = longer tails that linger
+const CATCH_UP = 10 // lower = longer tails that linger
 const BRIGHTNESS = 0.7
 const FOV_BOOST = 10 // extra degrees of view at full speed
 

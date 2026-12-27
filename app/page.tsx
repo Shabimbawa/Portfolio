@@ -5,6 +5,7 @@ import StarCursor from './star-cursor'
 import Space, { travelTo } from './space'
 import ExperienceArc from './experience-arc'
 import type { BeltState } from './asteroid-belt'
+import PhotoPicker, { type PickerState } from './photo-picker'
 import { projects, type Project } from './projects'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
 import React from 'react'
@@ -14,6 +15,7 @@ const GitHubCalendar = dynamic(() => import('react-github-calendar').then((mod) 
 type PageView = 'home' | 'about' | 'projects' | 'skills' | 'experiences'
 const pageOrder: PageView[] = ['home', 'about', 'projects', 'skills', 'experiences']
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('')
+const ENTER_DELAY = 700 // ms between the topbar appearing on Home and setting off for About Me
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -162,12 +164,12 @@ function Nav({ active, onChange }: { active: PageView; onChange: (page: PageView
   )
 }
 
-function Frame({ children, active, onChange }: { children: React.ReactNode; active: PageView; onChange: (page: PageView) => void }) {
+function Frame({ children, active, barHidden, onChange }: { children: React.ReactNode; active: PageView; barHidden: boolean; onChange: (page: PageView) => void }) {
   return (
     <main className="portfolio-shell">
       <div className="portfolio-frame">
         <StarCursor />
-        <header className="topbar">
+        <header className={barHidden ? 'topbar is-hidden' : 'topbar'} inert={barHidden}>
           <span className="mark" aria-label="Rhenz Largo portfolio">
             
           </span>
@@ -185,8 +187,8 @@ function About({ active, onProjects }: { active: boolean; onProjects: () => void
     <section className="home-view" aria-labelledby="home-title">
       <div className="home-copy">
        
-        <h1 id="home-title" data-sphere="title">{animatedTitle} <span></span></h1>
-        <p className="intro">Hi I'm Rhenz! A fresh graduate with a Bachelor's in Computer Science and a passion for fullstack Software Development and UI/UX design</p>
+        <h1 id="home-title">{animatedTitle} <span></span></h1>
+        <p className="intro">Hi I'm Rhenz! A fresh graduate with a Bachelor's in Computer Science and a passion for fullstack Software Development</p>
 
       </div>
     </section>
@@ -456,12 +458,31 @@ export default function Page() {
   const [active, setActive] = useState(0)
   const [flipped, setFlipped] = useState(false) // Experiences: false = Experience, true = Education
   const [belt] = useState<BeltState>(() => ({ buttons: [], hovered: null, open: false }))
+  const [picker] = useState<PickerState>(() => ({ open: null, rows: [], arc: null, card: null }))
   const current = pageOrder[active]
   const goTo = (page: PageView) => travelTo(pageOrder.indexOf(page))
 
+  // Home is just the sphere: clicking it brings in the topbar, then sets off for About Me
+  const [entered, setEntered] = useState(false)
+  const enterTimer = useRef(0)
+  const enter = () => {
+    setEntered(true)
+    clearTimeout(enterTimer.current)
+    enterTimer.current = window.setTimeout(() => goTo('about'), ENTER_DELAY)
+  }
+  useEffect(() => {
+    if (current !== 'home') setEntered(false) // hidden again on the next visit
+    return () => clearTimeout(enterTimer.current)
+  }, [current])
+
   const content: Record<PageView, React.ReactNode> = {
     home: null, // just the sphere (see wire-sphere.tsx)
-    about: <div className="space-scroll space-scroll--bare"><About active={current === 'about'} onProjects={() => goTo('projects')} /></div>,
+    about: (
+      <>
+        <div className="space-scroll space-scroll--bare"><About active={current === 'about'} onProjects={() => goTo('projects')} /></div>
+        <PhotoPicker active={current === 'about'} picker={picker} />
+      </>
+    ),
     projects: <Projects active={current === 'projects'} belt={belt} />,
     skills: <div className="space-scroll space-scroll--bare space-scroll--fade"><Skills active={current === 'skills'} /></div>,
     experiences: <Experiences active={current === 'experiences'} flipped={flipped} />,
@@ -469,7 +490,7 @@ export default function Page() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Frame active={current} onChange={goTo}>
+      <Frame active={current} barHidden={current === 'home' && !entered} onChange={goTo}>
         <Space
           pages={pageOrder.map((id) => ({ id, content: content[id] }))}
           active={active}
@@ -477,8 +498,10 @@ export default function Page() {
           belt={belt}
           beltPage={pageOrder.indexOf('projects')}
           beltCount={projects.length}
+          picker={picker}
           flipped={flipped}
           onFlip={() => setFlipped(!flipped)}
+          onEnter={enter}
         />
       </Frame>
     </MotionConfig>

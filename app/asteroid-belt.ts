@@ -117,10 +117,11 @@ export function createAsteroidBelt(projectCount: number, still: boolean, onLoad:
   links.frustumCulled = false
   group.add(links)
 
-  // Lit from the middle of the ring, plus a softer light from the viewer's side
-  const front = new THREE.DirectionalLight(0xffffff, 1.6)
-  front.position.set(-4, 8, 14)
-  group.add(new THREE.PointLight(0xffffff, 2, 0, 0), front, front.target, new THREE.AmbientLight(0xffffff, 0.25))
+  // A sun from the left gives each rock a lit and a dark side; the red light in the middle of the ring edges the inner faces
+  const sun = new THREE.DirectionalLight(0xfff1e0, 3.2)
+  sun.position.set(-14, 5, 3)
+  const core = new THREE.PointLight(0xed3a2f, 1, 0, 0) // --red in globals.css
+  group.add(sun, sun.target, core, new THREE.AmbientLight(0xffffff, 0.08))
 
   const place = () => {
     for (const rock of rocks) {
