@@ -450,7 +450,8 @@ button, a { font: inherit; }
 .photo-card img { display: block; width: auto; height: auto; max-width: calc(var(--globe, 200px) * 1.35); max-height: calc(var(--globe, 200px) * 1.15); }
 @media (max-width: 700px) {
   .space-frame .home-view .intro { max-width: 420px; }
-  .photo-card img { max-width: calc(var(--globe, 200px) * 1.15); max-height: calc(var(--globe, 200px) * 1.55); }
+  .descriptor { display: flex; justify-content: flex-end; }
+  .photo-card img { max-width: calc(var(--globe, 200px) * 1.15); max-height: calc(var(--globe, 200px) * 1.35); }
 }
 /* Short phones: tighter, so the text ends above the Earth */
 @media (max-width: 700px) and (max-height: 740px) {

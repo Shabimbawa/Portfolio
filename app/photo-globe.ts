@@ -6,11 +6,14 @@ import { photos } from './photos'
 
 const START_TILT = 12 // degrees seen from above
 const REST_SIZE = 0.72 // the Earth while no photo is open; 1 = fills its space
+const REST_SIZE_SMALL = 0.8 // on phones
 const OPEN_SIZE = 0.98 // zoomed in on a photo; the clouds need the last bit
 const EASE = 4 // how quickly the Earth turns and zooms to a pin; lower = slower
 const PIN_HEIGHT = -22 // degrees; an open pin stops this far below the middle, so its photo fits above it
 const LIST_GAP = 20 // px between the globe and the list hugging it
 const LIST_SPREAD = 0.78 // how far up and down the globe the list reaches; 1 = pole to pole
+const ROW_GAP = 34 // px; on phones the list is a row, its middle this far below the zoomed-in Earth
+const ROW_STEP = 60 // px from one button in the row to the next, less if they wouldn't fit
 const SPHERE_SIZE = 56 // px; the wireframe sphere while it floats above the Earth
 const SPHERE_SIZE_SMALL = 36 // on phones
 const SPHERE_DOCKED = 30 // px; inside a list button, which is 40px wide (.photo-picker in globals.css)
@@ -46,21 +49,28 @@ export function createPhotoGlobe(host: HTMLElement, picker: PickerState, still: 
   const yAxis = new THREE.Vector3(0, 1, 0)
   const viewer = new THREE.Vector3() // direction from the globe to the eye
   let open: number | null = null
+  let phone = false
+  let restSize = REST_SIZE
   let opened = 0 // 0 = at rest, 1 = zoomed in
   let hold = 0 // 1 = the Earth stays at `held`, 0 = it turns freely
   const held = new THREE.Quaternion()
   const orientation = new THREE.Quaternion() // of the Earth's ground, in the world
   const q = new THREE.Quaternion()
   const q2 = new THREE.Quaternion()
-  const size = () => THREE.MathUtils.lerp(REST_SIZE, OPEN_SIZE, opened)
+  const size = () => THREE.MathUtils.lerp(restSize, OPEN_SIZE, opened)
 
-  /** Keeps the list against the Earth's right-hand edge while it zooms. */
-  const globe = { x: 0, y: 0, radiusX: 0, radiusY: 0, restX: 0 } // px within the page, at full size; restX is its middle while zoomed out
+  /** Keeps the list against the Earth's right-hand edge while it zooms; on phones it's a still row below. */
+  const globe = { x: 0, y: 0, radiusX: 0, radiusY: 0, restX: 0, pageWidth: 0 } // px within the page, at full size; restX is its middle while zoomed out
   const spots: number[][] = [] // the middle of each button, px within the page
   const placeList = () => {
     const across = globe.radiusX * size() + LIST_GAP
     const down = globe.radiusY * size() + LIST_GAP
+    const step = Math.min(ROW_STEP, (globe.pageWidth - 40) / Math.max(photos.length - 1, 1))
     photos.forEach((_, i) => {
+      if (phone) {
+        spots[i] = [globe.x + (i - (photos.length - 1) / 2) * step, globe.y + globe.radiusY + ROW_GAP]
+        return
+      }
       const y = photos.length > 1 ? ((i / (photos.length - 1)) * 2 - 1) * LIST_SPREAD : 0
       spots[i] = [globe.x + across * Math.sqrt(1 - y * y), globe.y + down * y]
     })
@@ -70,7 +80,7 @@ export function createPhotoGlobe(host: HTMLElement, picker: PickerState, still: 
     })
     // The line runs from the middle of the first button to the middle of the last; the buttons cover its ends
     const [first, last] = [spots[0], spots[spots.length - 1]]
-    picker.arc?.setAttribute('d', `M ${first.join(' ')} A ${across} ${down} 0 0 1 ${last.join(' ')}`)
+    picker.arc?.setAttribute('d', `M ${first.join(' ')} ${phone ? 'L' : `A ${across} ${down} 0 0 1`} ${last.join(' ')}`)
   }
 
   /** Where the wireframe sphere is: above the Earth, or inside the open photo's button. */
@@ -81,7 +91,7 @@ export function createPhotoGlobe(host: HTMLElement, picker: PickerState, still: 
       const [x, y] = spots[picker.open]
       goal = { x, y, size: SPHERE_DOCKED }
     } else {
-      const across = innerWidth <= 700 ? SPHERE_SIZE_SMALL : SPHERE_SIZE
+      const across = phone ? SPHERE_SIZE_SMALL : SPHERE_SIZE
       goal = { x: globe.restX, y: globe.y - globe.radiusY * size() * GLOW_HEIGHT - SPHERE_GAP - across / 2, size: across }
     }
     sphere.x += (goal.x - sphere.x) * ease
@@ -129,9 +139,13 @@ export function createPhotoGlobe(host: HTMLElement, picker: PickerState, still: 
 
     /** `eye` is where the camera rests on About Me; `distance` is how far it sits from the page. */
     layout(eye: THREE.Vector3, facing: THREE.Quaternion, distance: number, unitsPerPx: number, page: HTMLElement) {
-      const portrait = innerWidth < innerHeight || innerWidth <= 700
-      // Right of the text; on phones, below it. Leaves room for the buttons on the right.
-      Object.assign(area, portrait
+      phone = innerWidth <= 700
+      restSize = phone ? REST_SIZE_SMALL : REST_SIZE
+      const portrait = innerWidth < innerHeight
+      // Right of the text, or below it on upright screens. Leaves room for the buttons: below on phones, otherwise on the right.
+      Object.assign(area, phone
+        ? { left: innerWidth * 0.08, right: innerWidth * 0.92, top: innerHeight * 0.48, bottom: innerHeight * 0.96 - ROW_GAP - 20 }
+        : portrait
         ? { left: innerWidth * 0.08, right: innerWidth * 0.84, top: innerHeight * 0.48, bottom: innerHeight * 0.96 }
         : { left: innerWidth * 0.465, right: innerWidth * 0.91, top: 80, bottom: innerHeight - 80 })
 
@@ -159,8 +173,9 @@ export function createPhotoGlobe(host: HTMLElement, picker: PickerState, still: 
       const halfY = Math.asin(radius / upward)
       const edge = [pxAt((left + right) / 2 - halfX, innerWidth), pxAt((left + right) / 2 + halfX, innerWidth)]
       const rim = [pxAt((top + bottom) / 2 - halfY, innerHeight), pxAt((top + bottom) / 2 + halfY, innerHeight)]
-      const restHalf = Math.asin((radius * REST_SIZE) / across)
+      const restHalf = Math.asin((radius * restSize) / across)
       const restEdges = pxAt((left + right) / 2 - restHalf, innerWidth) + pxAt((left + right) / 2 + restHalf, innerWidth)
+      globe.pageWidth = page.offsetWidth
       globe.restX = (restEdges - innerWidth + page.offsetWidth) / 2
       globe.x = (edge[0] + edge[1] - innerWidth + page.offsetWidth) / 2
       globe.y = (rim[0] + rim[1] - innerHeight + page.offsetHeight) / 2
