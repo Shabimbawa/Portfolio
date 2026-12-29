@@ -8,7 +8,11 @@ export default function StarCursor() {
   const lastPos = useRef({ x: 0, y: 0 })
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') { // no star for fingers
+        setIsVisible(false)
+        return
+      }
       const dx = e.clientX - lastPos.current.x
       const dy = e.clientY - lastPos.current.y
 
@@ -35,16 +39,13 @@ export default function StarCursor() {
     }
 
     const handleMouseLeave = () => setIsVisible(false)
-    const handleMouseEnter = () => setIsVisible(true)
 
-    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('pointermove', handlePointerMove)
     document.addEventListener('mouseleave', handleMouseLeave)
-    document.addEventListener('mouseenter', handleMouseEnter)
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('pointermove', handlePointerMove)
       document.removeEventListener('mouseleave', handleMouseLeave)
-      document.removeEventListener('mouseenter', handleMouseEnter)
     }
   }, [isVisible])
 

@@ -152,9 +152,38 @@ export const technicalSkills: SkillGroup[] = [
   },
 ];
 
-function Nav({ active, onChange }: { active: PageView; onChange: (page: PageView) => void }) {
+/** Just a star until it's clicked; then the page links unfold beside it. */
+function TopBar({ active, hidden, onChange }: { active: PageView; hidden: boolean; onChange: (page: PageView) => void }) {
+  const [open, setOpen] = useState(false)
+  const barRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onClick = (event: MouseEvent) => { if (!event.composedPath().includes(barRef.current!)) setOpen(false) }
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('click', onClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('click', onClick)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
   return (
-    <nav className="site-nav" aria-label="Primary navigation">
+    <header ref={barRef} className={`topbar${hidden ? ' is-hidden' : ''}${open ? ' is-open' : ''}`} inert={hidden}>
+      <Nav active={active} open={open} onChange={(page) => { setOpen(false); onChange(page) }} />
+      <button type="button" className="nav-star" aria-label="Menu" aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z" />
+        </svg>
+      </button>
+    </header>
+  )
+}
+
+function Nav({ active, open, onChange }: { active: PageView; open: boolean; onChange: (page: PageView) => void }) {
+  return (
+    <nav id="site-nav" className="site-nav" aria-label="Primary navigation" inert={!open}>
       <button className={active === 'home' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('home')}>Home</button>
       <button className={active === 'about' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('about')}>About Me</button>
       <button className={active === 'projects' ? 'nav-link is-active' : 'nav-link'} onClick={() => onChange('projects')}>Projects</button>
@@ -169,12 +198,7 @@ function Frame({ children, active, barHidden, onChange }: { children: React.Reac
     <main className="portfolio-shell">
       <div className="portfolio-frame">
         <StarCursor />
-        <header className={barHidden ? 'topbar is-hidden' : 'topbar'} inert={barHidden}>
-          <span className="mark" aria-label="Rhenz Largo portfolio">
-            
-          </span>
-          <Nav active={active} onChange={onChange} />
-        </header>
+        <TopBar active={active} hidden={barHidden} onChange={onChange} />
         {children}
       </div>
     </main>
@@ -188,7 +212,8 @@ function About({ active, onProjects }: { active: boolean; onProjects: () => void
       <div className="home-copy">
        
         <h1 id="home-title">{animatedTitle} <span></span></h1>
-        <p className="intro">Hi I'm Rhenz! A fresh graduate with a Bachelor's in Computer Science and a passion for fullstack Software Development</p>
+        <p className="intro">I'm a software developer who works closely with clients to turn what they need into products people rely on every day.</p>
+        <p className="descriptor"><span>Cebu Based</span></p>
 
       </div>
     </section>
@@ -202,7 +227,7 @@ const galleryImageVariants = {
 }
 
 const QUICK_SCRAMBLE = { wait: 0, attempts: 2, tick: 12 }
-const LABEL_SCRAMBLE = { wait: 0 } // same typing speed as the page titles, minus their opening pause
+const LABEL_SCRAMBLE = { wait: 0, attempts: 2, tick: 8 } // the asteroids' labels; lower = faster
 
 function AsteroidLabel({ project }: { project: Project }) {
   const title = useScrambledText(project.title, true, LABEL_SCRAMBLE)
@@ -275,6 +300,31 @@ function Projects({ active, belt }: { active: boolean; belt: BeltState }) {
   )
 }
 
+const TYPE_SPEED = 45 // letters per second
+const TYPE_LONGEST = 1.4 // seconds; longer texts type faster, so none takes more than this
+
+/** Types a text out plainly. The letters still to come already take up their space, so nothing moves. */
+function Typed({ text, wait = 0 }: { text: string; wait?: number }) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(text.length)
+      return
+    }
+    const speed = Math.max(TYPE_SPEED, text.length / TYPE_LONGEST)
+    const start = performance.now() + wait
+    let frameId = 0
+    const step = (now: number) => {
+      const count = Math.min(Math.max(Math.floor(((now - start) / 1000) * speed), 0), text.length)
+      setShown(count)
+      if (count < text.length) frameId = requestAnimationFrame(step)
+    }
+    frameId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frameId)
+  }, [text, wait])
+  return <>{text.slice(0, shown)}<span className="untyped">{text.slice(shown)}</span></>
+}
+
 /** Grows out of the clicked asteroid; clicking outside it or pressing Escape closes it. */
 function ProjectWindow({ project, origin, onClose }: { project: Project; origin: string; onClose: () => void }) {
   const [imageIndex, setImageIndex] = useState(0)
@@ -316,8 +366,8 @@ function ProjectWindow({ project, origin, onClose }: { project: Project; origin:
       <div className="space-scroll project-body">
         <header className="project-window-head">
           <div>
-            <p className="project-meta">{project.date}</p>
-            <h2 id="project-window-title">{project.title}</h2>
+            <p className="project-meta"><Typed text={project.date} wait={250} /></p>
+            <h2 id="project-window-title"><Typed text={project.title} wait={250} /></h2>
           </div>
           <button type="button" className="project-close" onClick={onClose} aria-label="Close project">×</button>
         </header>
@@ -351,8 +401,8 @@ function ProjectWindow({ project, origin, onClose }: { project: Project; origin:
             )}
           </div>
           <div>
-            <p className="project-description">{project.description}</p>
-            {project.points && <ul className="project-points">{project.points.map((point) => <li key={point}>{point}</li>)}</ul>}
+            <p className="project-description"><Typed text={project.description} wait={500} /></p>
+            {project.points && <ul className="project-points">{project.points.map((point, i) => <li key={point}><Typed text={point} wait={700 + i * 200} /></li>)}</ul>}
           </div>
         </div>
         <div className="project-foot">
